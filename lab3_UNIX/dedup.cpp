@@ -11,11 +11,6 @@
 #include <string>
 #include <vector>
 
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#endif
-
 namespace fs = std::filesystem;
 using Buffer = std::array<char, 65536>;
 
@@ -76,23 +71,10 @@ bool replace_duplicate(const fs::path& original, const fs::path& duplicate) {
     return true;
 }
 
-bool should_skip(const fs::directory_entry& entry) {
-#ifdef _WIN32
-    auto attributes = GetFileAttributesW(entry.path().c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES)
-        throw fs::filesystem_error("read attributes", entry.path(),
-            std::error_code(GetLastError(), std::system_category()));
-    return (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-#else
-    return entry.is_symlink();
-#endif
-}
-
 int run(const fs::path& root) {
     std::vector<fs::path> files;
     for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
-        if (should_skip(*it)) it.disable_recursion_pending();
-        else if (it->is_regular_file()) files.push_back(it->path());
+        if (fs::is_regular_file(it->symlink_status())) files.push_back(it->path());
     }
     std::sort(files.begin(), files.end());
 
@@ -127,11 +109,7 @@ int run(const fs::path& root) {
     return failed ? 1 : 0;
 }
 
-#ifdef _WIN32
-int wmain(int argc, wchar_t** argv) {
-#else
 int main(int argc, char** argv) {
-#endif
     if (argc != 2) {
         std::cerr << "Usage: dedup DIRECTORY\n";
         return 2;
