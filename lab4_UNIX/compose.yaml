@@ -1,0 +1,36 @@
+x-service: &service
+  restart: on-failure
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+  environment:
+    RABBITMQ_DEFAULT_USER: lab
+    RABBITMQ_DEFAULT_PASS: lab-local
+
+services:
+  rabbitmq:
+    image: rabbitmq:4
+    environment:
+      RABBITMQ_DEFAULT_USER: lab
+      RABBITMQ_DEFAULT_PASS: lab-local
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  api:
+    <<: *service
+    image: lab4-api:local
+    build:
+      context: .
+      target: api
+    ports:
+      - "127.0.0.1:8080:8080"
+  worker:
+    <<: *service
+    image: lab4-worker:local
+    build:
+      context: .
+      target: worker
+    deploy:
+      replicas: 2
